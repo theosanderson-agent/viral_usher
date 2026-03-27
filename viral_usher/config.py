@@ -71,9 +71,9 @@ def check_refseq_vs_ref(config, check_paths=True):
     ref_fasta = config.get('ref_fasta', '')
     ref_gbff = config.get('ref_gbff', '')
     if (refseq_acc or refseq_assembly) and (ref_fasta or ref_gbff):
-        raise ValueError("Config must specify either refseq_acc and refseq_assembly, or ref_fasta and ref_gbff, but not both.")
-    if (not refseq_acc or not refseq_assembly) and (not ref_fasta or not ref_gbff):
-        raise ValueError("Config must specify either refseq_acc and refseq_assembly, or ref_fasta and ref_gbff.")
+        raise ValueError("Config must specify either refseq_acc and refseq_assembly, or ref_fasta (and optionally ref_gbff), but not both.")
+    if (not refseq_acc or not refseq_assembly) and not ref_fasta:
+        raise ValueError("Config must specify either refseq_acc and refseq_assembly, or ref_fasta (and optionally ref_gbff).")
     if ref_fasta:
         if check_paths and not is_url(ref_fasta) and (not os.path.exists(ref_fasta) or not os.access(ref_fasta, os.R_OK)):
             raise ValueError(f"Reference FASTA file '{ref_fasta}' does not exist or is not readable.")

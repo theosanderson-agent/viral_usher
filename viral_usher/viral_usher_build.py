@@ -133,7 +133,8 @@ def unpack_refseq_zip(refseq_zip, refseq_acc):
 
 
 def check_ref_fasta_gbff(ref_fasta, ref_gbff):
-    """Make sure the given fasta and gbff files exist and contain exactly one sequence with the same accession.
+    """Make sure the given fasta file exists and contains exactly one sequence.
+    If ref_gbff is provided, check it has one record with the same accession.
     Return (ref_acc, ref_length, ref_segment)"""
     ref_acc = None
     ref_length = 0
@@ -147,16 +148,18 @@ def check_ref_fasta_gbff(ref_fasta, ref_gbff):
     if not ref_acc:
         print(f"Error: failed to find sequence in {ref_fasta}.", file=sys.stderr)
         sys.exit(1)
-    # Check that the gbff has one record with the same accession
-    with open(ref_gbff, 'r') as gbff_in:
-        records = list(SeqIO.parse(gbff_in, 'genbank'))
-    if len(records) != 1:
-        print(f"Error: expected exactly one record in {ref_gbff}, found {len(records)}.", file=sys.stderr)
-        sys.exit(1)
-    if records[0].id != ref_acc:
-        print(f"Error: failed to find record with accession {ref_acc} in {ref_gbff}.", file=sys.stderr)
-        sys.exit(1)
-    segment = segment_from_gbff(ref_gbff, ref_acc)
+    segment = None
+    if ref_gbff:
+        # Check that the gbff has one record with the same accession
+        with open(ref_gbff, 'r') as gbff_in:
+            records = list(SeqIO.parse(gbff_in, 'genbank'))
+        if len(records) != 1:
+            print(f"Error: expected exactly one record in {ref_gbff}, found {len(records)}.", file=sys.stderr)
+            sys.exit(1)
+        if records[0].id != ref_acc:
+            print(f"Error: failed to find record with accession {ref_acc} in {ref_gbff}.", file=sys.stderr)
+            sys.exit(1)
+        segment = segment_from_gbff(ref_gbff, ref_acc)
     return ref_acc, ref_length, segment
 
 
@@ -181,11 +184,15 @@ def get_reference(config_contents, ncbi):
         if not os.path.exists(ref_fasta):
             print(f"Error: specified ref_fasta {ref_fasta} not found.", file=sys.stderr)
             sys.exit(1)
-        if not os.path.exists(ref_gbff):
-            print(f"Error: specified ref_gbff {ref_gbff} not found.", file=sys.stderr)
-            sys.exit(1)
+        if ref_gbff:
+            if not os.path.exists(ref_gbff):
+                print(f"Error: specified ref_gbff {ref_gbff} not found.", file=sys.stderr)
+                sys.exit(1)
         ref_acc, ref_length, ref_segment = check_ref_fasta_gbff(ref_fasta, ref_gbff)
-        return ref_acc, ref_fasta, ref_gbff, ref_length, ref_segment
+        if ref_segment and not ref_gbff:
+            print(f"Error: ref_gbff is required for segmented genomes (detected segment: {ref_segment}).", file=sys.stderr)
+            sys.exit(1)
+        return ref_acc, ref_fasta, ref_gbff if ref_gbff else "", ref_length, ref_segment
 
 
 def scan_ncbi_virus_metadata(ncbi_virus_metadata):
@@ -1193,15 +1200,19 @@ def usher_to_taxonium(pb_in, metadata_in, ref_gbff, tip_count, species, ref_acc,
         overlay_html = make_taxonium_overlay_html(config_contents, ref_acc, no_genbank, got_extra_fasta)
     command = ['usher_to_taxonium', '--input', pb_in, '--metadata', metadata_in,
                '--columns', columns, '--title', title, '--config_json', config,
-               '--overlay_html', overlay_html,
-               '--genbank', ref_gbff, '--output', jsonl_out]
-    if not run_command(command, stdout_filename='utt.out.log', stderr_filename='utt.err.log', fail_ok=True):
+               '--overlay_html', overlay_html]
+    if ref_gbff:
+        command += ['--genbank', ref_gbff]
+    command += ['--output', jsonl_out]
+    if ref_gbff and not run_command(command, stdout_filename='utt.out.log', stderr_filename='utt.err.log', fail_ok=True):
         finish_timing(start_time)
         start_time = start_timing("usher_to_taxonium failed with --genbank, trying again without --genbank...")
         command = ['usher_to_taxonium', '--input', pb_in, '--metadata', metadata_in,
                    '--columns', columns, '--title', title, '--config_json', config,
                    '--overlay_html', overlay_html,
                    '--output', jsonl_out]
+        run_command(command, stdout_filename='utt.out.log', stderr_filename='utt.err.log')
+    elif not ref_gbff:
         run_command(command, stdout_filename='utt.out.log', stderr_filename='utt.err.log')
     finish_timing(start_time)
     return jsonl_out

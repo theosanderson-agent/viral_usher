@@ -523,24 +523,25 @@ def handle_init(args):
         if args.refseq:
             print("Error: --refseq cannot be used together with --ref_fasta or --ref_gbff", file=sys.stderr)
             sys.exit(1)
-        if not args.ref_fasta or not args.ref_gbff:
-            print("Error: both --ref_fasta and --ref_gbff must be provided when using one or the other", file=sys.stderr)
+        if not args.ref_fasta:
+            print("Error: --ref_fasta is required when using --ref_gbff", file=sys.stderr)
             sys.exit(1)
         ref_fasta = args.ref_fasta
-        ref_gbff = args.ref_gbff
+        ref_gbff = args.ref_gbff if args.ref_gbff else ''
         refseq_id = ''
         assembly_id = ''
         ok, error_message = check_optional_file_readable(ref_fasta)
         if not ok:
             print(f"{error_message}\nPlease try again with a different file for --ref_fasta.", file=sys.stderr)
             sys.exit(1)
-        ok, error_message = check_optional_file_readable(ref_gbff)
-        if not ok:
-            print(f"{error_message}\nPlease try again with a different file for --ref_gbff.", file=sys.stderr)
-            sys.exit(1)
+        if ref_gbff:
+            ok, error_message = check_optional_file_readable(ref_gbff)
+            if not ok:
+                print(f"{error_message}\nPlease try again with a different file for --ref_gbff.", file=sys.stderr)
+                sys.exit(1)
         taxid = args.taxonomy_id
         if not taxid:
-            print("Error: when using --ref_fasta and --ref_gbff, -t/--taxonomy_id must be provided", file=sys.stderr)
+            print("Error: when using --ref_fasta, -t/--taxonomy_id must be provided", file=sys.stderr)
             sys.exit(1)
         species = args.species
         if not species:
